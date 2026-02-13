@@ -2,7 +2,6 @@
 #include <Adafruit_SSD1306.h>
 #include <Wire.h>
 
-
 // Pin Mappings
 const int PIN_CLAP = 2;   // Sound Sensor DO
 const int PIN_WHITE = 8;  // White LED
@@ -23,99 +22,132 @@ const char CMD_CALL = 'C';
 const char CMD_EMERGENCY = 'E';
 const char CMD_OFF = 'R';
 
-// State Variables
-volatile bool clapDetected = false;
-String currentState = "IDLE";
+// --- NEW CLAP DETECTION LOGIC ---
+const unsigned long SUPPRESSION_MS = 200; // Ignore echo spikes
+const unsigned long WINDOW_MIN_MS = 350;  // Min time between claps
+const unsigned long WINDOW_MAX_MS = 800;  // Max time between claps
+
+volatile unsigned long lastSpikeTime = 0;
+volatile bool spikeOccurred = false;
+
+unsigned long firstClapTime = 0;
+bool waitingForSecondClap = false;
+char lastDisplayedState = ' ';
 
 void setup() {
   Serial.begin(9600);
   while (!Serial)
     ;
-  Serial.println("System starting...");
+  Serial.println(F("System starting..."));
 
   pinMode(PIN_CLAP, INPUT);
   pinMode(PIN_WHITE, OUTPUT);
   pinMode(PIN_YELLOW, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
 
-  // Initial Stop
   stopAll();
-
-  // Scan I2C for OLED
   scanI2C();
 
-  // Initialize OLED
-  if (!display.begin(SSD1306_SWITCHCAPVCC, oledAddr)) {
-    Serial.println(F("OLED failed to initialize"));
-  } else {
-    Serial.println(F("OLED initialized"));
-    updateDisplay("SYSTEM START", "Baud: 9600");
+  if (display.begin(SSD1306_SWITCHCAPVCC, oledAddr)) {
+    updateDisplay(CMD_OFF);
+    Serial.println(F("OLED Ready"));
   }
 
-  // Interrupt for Clap Sensor on Rising Edge
-  attachInterrupt(digitalPinToInterrupt(PIN_CLAP), handleClap, RISING);
-
-  Serial.println("System Ready.");
+  attachInterrupt(digitalPinToInterrupt(PIN_CLAP), handleSpike, RISING);
+  Serial.println(F("System Ready."));
 }
 
 void loop() {
-  // Handle Serial Input (Non-blocking)
+  // 1. Serial Handling
   if (Serial.available() > 0) {
     char cmd = Serial.read();
-    Serial.print("Received: ");
-    Serial.println(cmd);
-    processCommand(cmd);
+    if (cmd != '\n' && cmd != '\r') {
+      Serial.print(F("Received: "));
+      Serial.println(cmd);
+      processCommand(cmd);
+    }
   }
 
-  // Handle Clap Detection
-  if (clapDetected) {
-    Serial.println("CLAP"); // Sending to Python
-    displayDebug("CLAP DETECTED");
-    clapDetected = false;
+  // 2. Refined Clap Logic
+  processClapLogic();
+}
+
+void handleSpike() { spikeOccurred = true; }
+
+void processClapLogic() {
+  if (spikeOccurred) {
+    unsigned long currentTime = millis();
+    spikeOccurred = false;
+
+    // Suppression Window (Ignore echo/rebound)
+    if (currentTime - lastSpikeTime > SUPPRESSION_MS) {
+      lastSpikeTime = currentTime;
+
+      if (!waitingForSecondClap) {
+        // First Clap Detected
+        firstClapTime = currentTime;
+        waitingForSecondClap = true;
+        Serial.println(F("DEBUG: 1st Clap"));
+      } else {
+        // Potential Second Clap
+        unsigned long diff = currentTime - firstClapTime;
+
+        if (diff >= WINDOW_MIN_MS && diff <= WINDOW_MAX_MS) {
+          // VALID DOUBLE CLAP
+          Serial.println(F("CLAP"));
+          waitingForSecondClap = false;
+        } else if (diff < WINDOW_MIN_MS) {
+          // Too fast for a human, likely noise or echo passing initial debounce
+          // We reset the timer to the latest spike to keep suppression moving
+          firstClapTime = currentTime;
+          Serial.println(F("DEBUG: Noise/Fast Spike - Resetting Window"));
+        } else {
+          // Too slow (already handled by timeout below, but safe to reset here)
+          firstClapTime = currentTime;
+          waitingForSecondClap = true;
+          Serial.println(F("DEBUG: Too Slow - 1st Clap Again"));
+        }
+      }
+    }
+  }
+
+  // Timeout reset
+  if (waitingForSecondClap && (millis() - firstClapTime > WINDOW_MAX_MS)) {
+    waitingForSecondClap = false;
+    Serial.println(F("DEBUG: Clap Window Timeout"));
   }
 }
 
-void handleClap() { clapDetected = true; }
-
 void processCommand(char cmd) {
   switch (cmd) {
-  case CMD_READY: // 'W'
+  case CMD_READY:
     digitalWrite(PIN_WHITE, HIGH);
     digitalWrite(PIN_YELLOW, LOW);
     digitalWrite(PIN_BUZZER, LOW);
-    updateDisplay("READY", "White LED ON");
     break;
-
-  case CMD_CONTROL: // 'S'
+  case CMD_CONTROL:
     digitalWrite(PIN_WHITE, LOW);
     digitalWrite(PIN_YELLOW, HIGH);
     digitalWrite(PIN_BUZZER, LOW);
-    updateDisplay("CONTROL", "Yellow LED ON");
     break;
-
-  case CMD_CALL: // 'C'
+  case CMD_CALL:
     digitalWrite(PIN_WHITE, HIGH);
     digitalWrite(PIN_YELLOW, HIGH);
     digitalWrite(PIN_BUZZER, LOW);
-    updateDisplay("CALL", "Both LEDs ON");
     break;
-
-  case CMD_EMERGENCY: // 'E'
+  case CMD_EMERGENCY:
     digitalWrite(PIN_WHITE, LOW);
     digitalWrite(PIN_YELLOW, LOW);
     digitalWrite(PIN_BUZZER, HIGH);
-    updateDisplay("EMERGENCY", "Buzzer ON");
     break;
-
-  case CMD_OFF: // 'R'
+  case CMD_OFF:
     stopAll();
-    updateDisplay("OFF", "All Off");
     break;
+  }
 
-  default:
-    Serial.print("Unknown Cmd: ");
-    Serial.println(cmd);
-    break;
+  if (cmd != lastDisplayedState) {
+    updateDisplay(cmd);
+    lastDisplayedState = cmd;
   }
 }
 
@@ -130,30 +162,54 @@ void scanI2C() {
     Wire.beginTransmission(address);
     if (Wire.endTransmission() == 0) {
       oledAddr = address;
-      Serial.print("OLED found at 0x");
-      Serial.println(address, HEX);
       return;
     }
   }
-  Serial.println("No OLED found, using default 0x3C");
 }
 
-void updateDisplay(String state, String details) {
+void updateDisplay(char stateChar) {
+  String title = "";
+  String sub = "";
+
+  switch (stateChar) {
+  case CMD_READY:
+    title = "STERILE READY";
+    sub = "SYSTEM WAITING";
+    break;
+  case CMD_CONTROL:
+    title = "CONTROL MODE";
+    sub = "ACTIVE CONTROL";
+    break;
+  case CMD_CALL:
+    title = "CALLING STAFF";
+    sub = "WAITING NURSE";
+    break;
+  case CMD_EMERGENCY:
+    title = "EMERGENCY";
+    sub = "ALARM ACTIVE";
+    break;
+  case CMD_OFF:
+    title = "SYSTEM OFF";
+    sub = "POWER DOWN";
+    break;
+  default:
+    return;
+  }
+
   display.clearDisplay();
-  display.setTextSize(2);
   display.setTextColor(SSD1306_WHITE);
-  display.setCursor(0, 0);
-  display.println(state);
-  display.setTextSize(1);
-  display.setCursor(0, 30);
-  display.println(details);
-  display.display();
-}
 
-void displayDebug(String msg) {
-  // Temporary debug message on OLED
-  display.setCursor(0, 50);
   display.setTextSize(1);
-  display.println(msg);
+  int titleLen = title.length() * 6;
+  display.setCursor((128 - titleLen) / 2, 12);
+  display.println(title);
+
+  display.drawFastHLine(10, 28, 108, SSD1306_WHITE);
+
+  display.setTextSize(1);
+  int subLen = sub.length() * 6;
+  display.setCursor((128 - subLen) / 2, 42);
+  display.println(sub);
+
   display.display();
 }
