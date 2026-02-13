@@ -1,0 +1,10 @@
+speechrecognition
+pyaudio
+pyttsx3
+opencv-python
+mediapipe
+flask
+flask-socketio
+pyserial
+numpy
+pywhatkit

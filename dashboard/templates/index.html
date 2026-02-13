@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safety Monitoring Control Spec</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <div class="control-grid">
+        <!-- TOP LEFT: CAMERA FEED (Was Operator Verification) -->
+        <div class="panel operator-panel">
+            <div class="panel-header">
+                <span class="panel-title">LIVE VISION FEED</span>
+                <div class="panel-status-indicator active"></div>
+            </div>
+            <div class="panel-content">
+                <div class="camera-feed-box">
+                    <div class="crosshair-overlay">
+                        <div class="corner tl"></div>
+                        <div class="corner tr"></div>
+                        <div class="corner bl"></div>
+                        <div class="corner br"></div>
+                        <div class="center-cross"></div>
+                    </div>
+                    <img id="videoStream" src="/video_feed"
+                        style="width:100%; height:100%; object-fit: cover; position: absolute; top:0; left:0;"
+                        alt="NO HAND DETECTED">
+                </div>
+                <div class="status-display" id="handStatus">
+                    <span class="status-indicator-light red" id="handLed"></span>
+                    <span class="status-text text-red" id="handText">NO HAND DETECTED</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- CENTER: VOICE ASSISTANT -->
+        <div class="panel voice-panel">
+            <div class="panel-header">
+                <span class="panel-title">VOICE MONITOR</span>
+            </div>
+            <div class="panel-content flex-center">
+                <div class="voice-visualizer-container">
+                    <div class="voice-circle" id="voiceCircle">
+                        <div class="inner-pulse"></div>
+                    </div>
+                </div>
+                <div class="voice-transcript" id="voiceStatusText">
+                    LISTENING...
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: SYSTEM STATUS -->
+        <div class="panel status-panel">
+            <div class="panel-header">
+                <span class="panel-title">SYSTEM STATUS</span>
+            </div>
+            <div class="panel-content flex-center column">
+                <div class="main-status-box" id="mainStatusBox">
+                    <div class="status-label">CURRENT STATE</div>
+                    <div class="status-value blinking" id="systemStateText">WAITING</div>
+                </div>
+                <div class="sub-metrics">
+                    <!-- CPU/MEM Removed as requested -->
+                    <div class="metric"
+                        style="width:100%; text-align:center; margin-top:20px; font-size:0.8rem; color:#888;">
+                        SYSTEM ACTIVE
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOTTOM LEFT: EVENT LOG (Was Command Input) -->
+        <div class="panel log-panel">
+            <div class="panel-header">
+                <span class="panel-title">SYSTEM EVENT LOG</span>
+            </div>
+            <div class="panel-content" style="padding: 10px; overflow-y: auto; display: flex; flex-direction: column;">
+                <div id="eventLogContainer"
+                    style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: #ccc;">
+                    <!-- Logs injected here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- BOTTOM RIGHT: MANUAL OVERRIDE -->
+        <div class="panel control-panel">
+            <div class="panel-header">
+                <span class="panel-title">MANUAL OVERRIDE</span>
+            </div>
+            <div class="panel-content grid-controls"
+                style="grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;">
+                <button class="ctrl-btn clap-btn" onclick="sendOverride('CLAP')">
+                    <span class="btn-label">CLAP (READY)</span>
+                    <div class="icon">👏</div>
+                </button>
+                <button class="ctrl-btn start-btn" onclick="sendOverride('START')">
+                    <span class="btn-label">START</span>
+                    <div class="icon">🚀</div>
+                </button>
+                <button class="ctrl-btn reset-btn" onclick="sendOverride('RESET')">
+                    <span class="btn-label">RESET</span>
+                    <div class="icon">↺</div>
+                </button>
+                <button class="ctrl-btn emergency-btn" onclick="sendOverride('EMERGENCY')">
+                    <span class="btn-label">EMERGENCY</span>
+                    <div class="striped-bg"></div>
+                </button>
+            </div>
+
+
+        </div>
+    </div>
+
+    <script>
+        function updateDashboard() {
+            fetch('/api/state')
+                .then(response => response.json())
+                .then(data => {
+                    // 1. Update System State
+                    const stateText = document.getElementById("systemStateText");
+                    const statusBox = document.getElementById("mainStatusBox");
+
+                    stateText.innerText = data.state;
+                    statusBox.className = "main-status-box " + data.state;
+
+                    if (data.state === 'EMERGENCY') {
+                        document.body.classList.add('emergency-mode');
+                    } else {
+                        document.body.classList.remove('emergency-mode');
+                    }
+
+                    // 2. Update Hand/Face Status
+                    const handLed = document.getElementById("handLed");
+                    const handText = document.getElementById("handText");
+                    if (data.face_detected) {
+                        handLed.className = "status-indicator-light green";
+                        handText.className = "status-text text-green";
+                        handText.innerText = "OPERATOR DETECTED";
+                    } else {
+                        handLed.className = "status-indicator-light red";
+                        handText.className = "status-text text-red";
+                        handText.innerText = "NO OPERATOR";
+                    }
+
+                    // 3. Update Voice Status
+                    const voiceText = document.getElementById("voiceStatusText");
+                    const voiceCircle = document.getElementById("voiceCircle");
+
+                    voiceText.innerText = data.voice_status.toUpperCase();
+
+                    // Reset classes
+                    voiceCircle.className = "voice-circle";
+                    if (data.voice_status.toLowerCase().includes("listening")) {
+                        voiceCircle.classList.add("listening"); // Blue style (default)
+                    } else if (data.voice_status.toLowerCase().includes("processing")) {
+                        voiceCircle.classList.add("processing"); // Yellow style
+                    } else if (data.voice_status.toLowerCase().includes("speaking")) {
+                        voiceCircle.classList.add("speaking"); // Green style
+                    } else if (data.voice_status.toLowerCase().includes("emergency")) {
+                        voiceCircle.classList.add("emergency"); // Red style
+                    }
+
+                    // 4. Update Logs
+                    const logContainer = document.getElementById("eventLogContainer");
+                    logContainer.innerHTML = "";
+                    data.last_events.forEach(log => {
+                        const div = document.createElement("div");
+                        div.style.marginBottom = "4px";
+                        div.style.borderBottom = "1px solid #333";
+                        div.style.paddingBottom = "2px";
+                        div.innerText = log;
+                        logContainer.appendChild(div);
+                    });
+                })
+                .catch(err => console.error("Poll Error:", err));
+        }
+
+        function sendOverride(action) {
+            fetch('/api/override', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: action })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    console.log(data.message);
+                    updateDashboard(); // Immediate refresh
+                });
+        }
+
+        // Poll every 500ms as requested
+        setInterval(updateDashboard, 500);
+        updateDashboard();
+    </script>
+
+    <style>
+        /* Additional Styles for specific states if not in style.css */
+        .voice-circle.processing {
+            box-shadow: 0 0 15px yellow;
+            border-color: yellow;
+        }
+
+        .voice-circle.speaking {
+            box-shadow: 0 0 15px lime;
+            border-color: lime;
+        }
+
+        .voice-circle.emergency {
+            box-shadow: 0 0 20px red;
+            border-color: red;
+            animation: pulse-red 0.5s infinite;
+        }
+
+        .main-status-box.READY {
+            color: cyan;
+            border-color: cyan;
+            box-shadow: 0 0 10px cyan;
+        }
+
+        .main-status-box.CONTROL {
+            color: lime;
+            border-color: lime;
+            box-shadow: 0 0 10px lime;
+        }
+
+        .main-status-box.CALL {
+            color: orange;
+            border-color: orange;
+            box-shadow: 0 0 10px orange;
+        }
+
+        .main-status-box.EMERGENCY {
+            color: red;
+            border-color: red;
+            box-shadow: 0 0 20px red;
+            animation: blink 0.5s infinite;
+        }
+
+        @keyframes pulse-red {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+
+            50% {
+                transform: scale(1.1);
+                opacity: 0.8;
+            }
+
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+    </style>
+</body>
+
+</html>
