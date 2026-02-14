@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control Room | Aegis Surgical Interface</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg: #030712;
+            --card: #0b1220;
+            --accent: #0ea5e9;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --text: #e6f1ff;
+            --text-dim: #94a3b8;
+            --border: rgba(14, 165, 233, 0.1);
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Chakra Petch', sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        header {
+            padding: 20px 0;
+            background: rgba(11, 18, 32, 0.8);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-sizing: border-box;
+        }
+
+        .brand {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: var(--accent);
+            text-transform: uppercase;
+        }
+
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 12px;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .status-OFF {
+            background: rgba(148, 163, 184, 0.1);
+            color: #94a3b8;
+        }
+
+        .status-READY {
+            background: rgba(56, 189, 248, 0.1);
+            color: #38bdf8;
+        }
+
+        .status-CONTROL {
+            background: rgba(34, 197, 94, 0.1);
+            color: #22c55e;
+        }
+
+        .status-CALL {
+            background: rgba(245, 158, 11, 0.1);
+            color: #f59e0b;
+        }
+
+        .status-EMERGENCY {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+            animation: blinker 1s infinite;
+        }
+
+        @keyframes blinker {
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .btn-logout {
+            color: var(--text-dim);
+            text-decoration: none;
+            font-size: 0.8rem;
+            transition: color 0.2s;
+        }
+
+        .btn-logout:hover {
+            color: var(--danger);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            padding: 20px;
+            flex: 1;
+        }
+
+        .panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.02);
+            border-bottom: 1px solid var(--border);
+            font-weight: bold;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            color: var(--accent);
+            text-transform: uppercase;
+        }
+
+        .camera-container {
+            flex: 1;
+            background: #000;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .camera-container img {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            padding: 20px;
+        }
+
+        .status-item {
+            background: rgba(255, 255, 255, 0.01);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .label {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .value {
+            font-size: 1.1rem;
+            font-weight: bold;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .voice-box {
+            background: rgba(56, 189, 248, 0.05);
+            border: 1px solid var(--border);
+            padding: 15px;
+            margin: 20px;
+            border-radius: 8px;
+            text-align: center;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-style: italic;
+            color: var(--accent);
+            font-size: 0.9rem;
+        }
+
+        .controls {
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 14px;
+            border-radius: 8px;
+            border: 1px solid #1e293b;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: bold;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.75rem;
+        }
+
+        .btn-ready {
+            background: #0f172a;
+            color: var(--text);
+        }
+
+        .btn-start {
+            background: var(--success);
+            color: #000;
+            border: none;
+        }
+
+        .btn-reset {
+            background: #1e293b;
+            color: var(--text);
+        }
+
+        .btn-emergency {
+            background: var(--danger);
+            color: white;
+            border: none;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-start:hover {
+            box-shadow: 0 5px 15px rgba(34, 197, 94, 0.3);
+        }
+
+        .btn-emergency:hover {
+            box-shadow: 0 5px 15px rgba(239, 68, 68, 0.3);
+        }
+
+        @media (max-width: 1000px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div class="container">
+            <div class="brand">SynchroForge Operating Interface</div>
+            <div class="header-status">
+                <nav style="display: flex; gap: 20px; align-items: center;">
+                    <a href="/home" style="color: var(--text-dim); text-decoration: none; font-size: 0.85rem;">HOME</a>
+                    <a href="/control"
+                        style="color: var(--accent); font-weight: 600; text-decoration: none; font-size: 0.85rem;">CONTROL</a>
+                    <a href="/logs" style="color: var(--text-dim); text-decoration: none; font-size: 0.85rem;">LOGS</a>
+                </nav>
+                <div id="headerStatusBadge" class="status-pill status-OFF">OFF</div>
+                <a href="/logout" class="btn-logout">LOGOUT</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="main-grid">
+        <div class="panel">
+            <div class="panel-header">Primary Vision Stream</div>
+            <div class="camera-container">
+                <img src="/video_feed" alt="Vision link lost">
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">Surgical Operation Control</div>
+            <div class="status-grid">
+                <div class="status-item">
+                    <div class="label">System State</div>
+                    <div class="value" id="stateVal">OFF</div>
+                </div>
+                <div class="status-item">
+                    <div class="label">Operator Presence</div>
+                    <div class="value" id="faceVal">NOT DETECTED</div>
+                </div>
+                <div class="status-item">
+                    <div class="label">Gesture Event</div>
+                    <div class="value" id="gestureVal">NONE</div>
+                </div>
+                <div class="status-item">
+                    <div class="label">Network Call</div>
+                    <div class="value" id="callVal">INACTIVE</div>
+                </div>
+            </div>
+
+            <div class="label" style="margin-left: 20px;">Vocal Interface Transcript</div>
+            <div class="voice-box" id="voiceVal">Initializing audio modules...</div>
+
+            <div class="panel-header" style="border-top: 1px solid var(--border);">Hardware Intervention</div>
+            <div class="controls">
+                <button class="btn btn-ready" onclick="sendOverride('READY')">READY</button>
+                <button class="btn btn-start" onclick="sendOverride('START')">START</button>
+                <button class="btn btn-reset" onclick="sendOverride('RESET')">RESET</button>
+                <button class="btn btn-emergency" onclick="sendOverride('EMERGENCY')">EMERGENCY</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function update() {
+            fetch('/api/status')
+                .then(r => r.json())
+                .then(data => {
+                    const stateEl = document.getElementById('stateVal');
+                    stateEl.innerText = data.state;
+                    stateEl.style.color = data.state === 'EMERGENCY' ? 'var(--danger)' : 'var(--accent)';
+
+                    document.getElementById('faceVal').innerText = data.face_detected ? 'DETECTED' : 'NOT DETECTED';
+                    document.getElementById('faceVal').style.color = data.face_detected ? 'var(--success)' : 'var(--danger)';
+
+                    document.getElementById('gestureVal').innerText = data.last_event || 'NONE';
+                    document.getElementById('callVal').innerText = data.state === 'CALL' ? 'ACTIVE' : 'INACTIVE';
+                    document.getElementById('callVal').style.color = data.state === 'CALL' ? 'var(--warning)' : 'var(--text-dim)';
+
+                    // Update header badge
+                    const badge = document.getElementById('headerStatusBadge');
+                    badge.innerText = data.state;
+                    badge.className = 'status-pill status-' + data.state;
+                });
+
+            fetch('/api/state')
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('voiceVal').innerText = data.voice_status;
+                });
+        }
+
+        function sendOverride(action) {
+            fetch('/api/override', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: action })
+            }).then(() => update());
+        }
+
+        setInterval(update, 1000);
+        update();
+    </script>
+</body>
+
+</html>

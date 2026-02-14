@@ -1,26 +1,32 @@
-
-from flask import Flask, render_template, Response, jsonify, request
+from flask import Flask, render_template, Response, jsonify, request, session, redirect, url_for
+from functools import wraps
 import threading
 import os
 import cv2
 import time
 from core.event_bus import event_bus
 from config import EVENT_RESET, EVENT_VOICE_EMERGENCY
+from collections import deque
 
 # Point to existing dashboard templates/static
 template_dir = os.path.abspath(os.path.join(os.getcwd(), 'dashboard/templates'))
 static_dir = os.path.abspath(os.path.join(os.getcwd(), 'dashboard/static'))
 
 app = Flask(__name__, template_folder=template_dir, static_folder=static_dir)
+app.secret_key = "synchroforge_secure_key_2026" # Updated for new brand
 
 # --- Shared State ---
 # This dictionary will be updated by the main loop/inputs
 current_status = {
     "state": "OFF",
     "voice_status": "Listening", 
-    "last_events": [], 
-    "face_detected": False
+    "last_event": "None", 
+    "face_detected": False,
+    "hardware_connected": True,  # Placeholder, usually true if script is running
+    "camera_active": True        # Placeholder
 }
+
+system_log = deque(maxlen=50)
 
 frame_buffer = None
 frame_lock = threading.Lock()
@@ -31,13 +37,15 @@ def update_dashboard_state(state=None, voice_status=None, face_detected=None):
     if voice_status: current_status["voice_status"] = voice_status
     if face_detected is not None: current_status["face_detected"] = face_detected
 
-def add_dashboard_event(message):
-    global current_status
+def add_dashboard_event(message, state="UNKNOWN"):
+    global current_status, system_log
     timestamp = time.strftime("%H:%M:%S")
-    entry = f"[{timestamp}] {message}"
-    current_status["last_events"].insert(0, entry)
-    if len(current_status["last_events"]) > 20:
-        current_status["last_events"].pop()
+    current_status["last_event"] = message
+    system_log.append({
+        "timestamp": timestamp,
+        "event": message,
+        "state": state
+    })
 
 def update_camera_frame(frame):
     global frame_buffer
@@ -45,17 +53,80 @@ def update_camera_frame(frame):
     with frame_lock:
         frame_buffer = frame.copy()
 
+# --- Auth Decorator ---
+def login_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'logged_in' not in session:
+            return redirect(url_for('login'))
+        return f(*args, **kwargs)
+    return decorated_function
+
 # --- Routes ---
 
-@app.route('/')
+@app.route("/")
+def boot_root():
+    return render_template("boot.html")
+
+@app.route('/boot')
+def boot():
+    return render_template('boot.html')
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        user = request.json.get('username')
+        pw = request.json.get('password')
+        if user == 'admin' and pw == 'synchro123':
+            session['logged_in'] = True
+            return jsonify({"status": "success"})
+        return jsonify({"status": "error", "message": "Unauthorized access"}), 401
+    return render_template('login.html')
+
+@app.route('/logout')
+def logout():
+    session.pop('logged_in', None)
+    return redirect(url_for('login'))
+
+@app.route('/home')
+@login_required
 def index():
     return render_template('index.html')
 
+@app.route('/control')
+@login_required
+def control():
+    return render_template('control.html')
+
+@app.route('/logs')
+@login_required
+def logs_page():
+    return render_template('logs.html')
+
 @app.route('/api/state')
+@login_required
 def get_state():
     return jsonify(current_status)
 
+@app.route('/api/status')
+@login_required
+def get_status():
+    """Live status API for showcase homepage"""
+    return jsonify({
+        "state": current_status["state"],
+        "last_event": current_status["last_event"],
+        "hardware_connected": current_status["hardware_connected"],
+        "camera_active": current_status["camera_active"],
+        "face_detected": current_status["face_detected"]
+    })
+
+@app.route('/api/logs')
+@login_required
+def get_logs():
+    return jsonify(list(system_log))
+
 @app.route('/api/override', methods=['POST'])
+@login_required
 def manual_override():
     data = request.json
     action = data.get("action")
@@ -112,6 +183,7 @@ def generate_frames():
         time.sleep(0.04) 
 
 @app.route('/video_feed')
+@login_required
 def video_feed():
     return Response(generate_frames(), mimetype='multipart/x-mixed-replace; boundary=frame')
 

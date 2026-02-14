@@ -1,0 +1,149 @@
+body {
+    background-color: #030712;
+    color: #e6f1ff;
+    font-family: 'Chakra Petch', 'Inter', sans-serif;
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    user-select: none;
+}
+
+.splash-container {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+}
+
+/* Breathing Glow Effect */
+.glow-backdrop {
+    position: absolute;
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(circle, rgba(14, 165, 233, 0.4) 0%, rgba(14, 165, 233, 0) 70%);
+    border-radius: 50%;
+    z-index: -1;
+    filter: blur(40px);
+    animation: breathing 2.2s infinite ease-in-out;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -100%);
+    /* Positioned behind logo */
+}
+
+.logo-wrapper {
+    width: 180px;
+    height: 180px;
+    margin-bottom: 2.5rem;
+    opacity: 0;
+    animation: logoFadeIn 1.2s ease-out forwards;
+}
+
+.logo-wrapper img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+h1 {
+    font-size: 2.8rem;
+    letter-spacing: 0.6rem;
+    margin: 0;
+    text-transform: uppercase;
+    color: #e6f1ff;
+    opacity: 0;
+    animation: fadeIn 1s ease-out 0.6s forwards;
+    font-weight: 700;
+}
+
+.subtitle {
+    font-size: 1.1rem;
+    color: #94a3b8;
+    letter-spacing: 0.25rem;
+    margin-top: 0.75rem;
+    text-transform: uppercase;
+    opacity: 0;
+    animation: fadeIn 1s ease-out 1.2s forwards;
+}
+
+.status-line {
+    margin-top: 4rem;
+    opacity: 0;
+    animation: fadeIn 1s ease-out 1.8s forwards;
+}
+
+.status-text {
+    font-size: 0.85rem;
+    color: #475569;
+    letter-spacing: 0.15rem;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.status-text::after {
+    content: "";
+    width: 4px;
+    height: 4px;
+    background: #0ea5e9;
+    border-radius: 50%;
+    box-shadow: 0 0 8px #0ea5e9;
+    display: inline-block;
+    animation: blink 1.5s infinite;
+}
+
+@keyframes breathing {
+
+    0%,
+    100% {
+        opacity: 0.15;
+        transform: translate(-50%, -100%) scale(0.9);
+    }
+
+    50% {
+        opacity: 0.35;
+        transform: translate(-50%, -100%) scale(1.1);
+    }
+}
+
+@keyframes logoFadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes blink {
+
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.3;
+    }
+}

@@ -4,265 +4,396 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Safety Monitoring Control Spec</title>
+    <title>Home | SynchroForge Interface</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=Inter:wght@300;400;600;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css">
-</head>
-
-<body>
-
-    <div class="control-grid">
-        <!-- TOP LEFT: CAMERA FEED (Was Operator Verification) -->
-        <div class="panel operator-panel">
-            <div class="panel-header">
-                <span class="panel-title">LIVE VISION FEED</span>
-                <div class="panel-status-indicator active"></div>
-            </div>
-            <div class="panel-content">
-                <div class="camera-feed-box">
-                    <div class="crosshair-overlay">
-                        <div class="corner tl"></div>
-                        <div class="corner tr"></div>
-                        <div class="corner bl"></div>
-                        <div class="corner br"></div>
-                        <div class="center-cross"></div>
-                    </div>
-                    <img id="videoStream" src="/video_feed"
-                        style="width:100%; height:100%; object-fit: cover; position: absolute; top:0; left:0;"
-                        alt="NO HAND DETECTED">
-                </div>
-                <div class="status-display" id="handStatus">
-                    <span class="status-indicator-light red" id="handLed"></span>
-                    <span class="status-text text-red" id="handText">NO HAND DETECTED</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- CENTER: VOICE ASSISTANT -->
-        <div class="panel voice-panel">
-            <div class="panel-header">
-                <span class="panel-title">VOICE MONITOR</span>
-            </div>
-            <div class="panel-content flex-center">
-                <div class="voice-visualizer-container">
-                    <div class="voice-circle" id="voiceCircle">
-                        <div class="inner-pulse"></div>
-                    </div>
-                </div>
-                <div class="voice-transcript" id="voiceStatusText">
-                    LISTENING...
-                </div>
-            </div>
-        </div>
-
-        <!-- RIGHT: SYSTEM STATUS -->
-        <div class="panel status-panel">
-            <div class="panel-header">
-                <span class="panel-title">SYSTEM STATUS</span>
-            </div>
-            <div class="panel-content flex-center column">
-                <div class="main-status-box" id="mainStatusBox">
-                    <div class="status-label">CURRENT STATE</div>
-                    <div class="status-value blinking" id="systemStateText">WAITING</div>
-                </div>
-                <div class="sub-metrics">
-                    <!-- CPU/MEM Removed as requested -->
-                    <div class="metric"
-                        style="width:100%; text-align:center; margin-top:20px; font-size:0.8rem; color:#888;">
-                        SYSTEM ACTIVE
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- BOTTOM LEFT: EVENT LOG (Was Command Input) -->
-        <div class="panel log-panel">
-            <div class="panel-header">
-                <span class="panel-title">SYSTEM EVENT LOG</span>
-            </div>
-            <div class="panel-content" style="padding: 10px; overflow-y: auto; display: flex; flex-direction: column;">
-                <div id="eventLogContainer"
-                    style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: #ccc;">
-                    <!-- Logs injected here -->
-                </div>
-            </div>
-        </div>
-
-        <!-- BOTTOM RIGHT: MANUAL OVERRIDE -->
-        <div class="panel control-panel">
-            <div class="panel-header">
-                <span class="panel-title">MANUAL OVERRIDE</span>
-            </div>
-            <div class="panel-content grid-controls"
-                style="grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;">
-                <button class="ctrl-btn clap-btn" onclick="sendOverride('CLAP')">
-                    <span class="btn-label">CLAP (READY)</span>
-                    <div class="icon">👏</div>
-                </button>
-                <button class="ctrl-btn start-btn" onclick="sendOverride('START')">
-                    <span class="btn-label">START</span>
-                    <div class="icon">🚀</div>
-                </button>
-                <button class="ctrl-btn reset-btn" onclick="sendOverride('RESET')">
-                    <span class="btn-label">RESET</span>
-                    <div class="icon">↺</div>
-                </button>
-                <button class="ctrl-btn emergency-btn" onclick="sendOverride('EMERGENCY')">
-                    <span class="btn-label">EMERGENCY</span>
-                    <div class="striped-bg"></div>
-                </button>
-            </div>
-
-
-        </div>
-    </div>
-
-    <script>
-        function updateDashboard() {
-            fetch('/api/state')
-                .then(response => response.json())
-                .then(data => {
-                    // 1. Update System State
-                    const stateText = document.getElementById("systemStateText");
-                    const statusBox = document.getElementById("mainStatusBox");
-
-                    stateText.innerText = data.state;
-                    statusBox.className = "main-status-box " + data.state;
-
-                    if (data.state === 'EMERGENCY') {
-                        document.body.classList.add('emergency-mode');
-                    } else {
-                        document.body.classList.remove('emergency-mode');
-                    }
-
-                    // 2. Update Hand/Face Status
-                    const handLed = document.getElementById("handLed");
-                    const handText = document.getElementById("handText");
-                    if (data.face_detected) {
-                        handLed.className = "status-indicator-light green";
-                        handText.className = "status-text text-green";
-                        handText.innerText = "OPERATOR DETECTED";
-                    } else {
-                        handLed.className = "status-indicator-light red";
-                        handText.className = "status-text text-red";
-                        handText.innerText = "NO OPERATOR";
-                    }
-
-                    // 3. Update Voice Status
-                    const voiceText = document.getElementById("voiceStatusText");
-                    const voiceCircle = document.getElementById("voiceCircle");
-
-                    voiceText.innerText = data.voice_status.toUpperCase();
-
-                    // Reset classes
-                    voiceCircle.className = "voice-circle";
-                    if (data.voice_status.toLowerCase().includes("listening")) {
-                        voiceCircle.classList.add("listening"); // Blue style (default)
-                    } else if (data.voice_status.toLowerCase().includes("processing")) {
-                        voiceCircle.classList.add("processing"); // Yellow style
-                    } else if (data.voice_status.toLowerCase().includes("speaking")) {
-                        voiceCircle.classList.add("speaking"); // Green style
-                    } else if (data.voice_status.toLowerCase().includes("emergency")) {
-                        voiceCircle.classList.add("emergency"); // Red style
-                    }
-
-                    // 4. Update Logs
-                    const logContainer = document.getElementById("eventLogContainer");
-                    logContainer.innerHTML = "";
-                    data.last_events.forEach(log => {
-                        const div = document.createElement("div");
-                        div.style.marginBottom = "4px";
-                        div.style.borderBottom = "1px solid #333";
-                        div.style.paddingBottom = "2px";
-                        div.innerText = log;
-                        logContainer.appendChild(div);
-                    });
-                })
-                .catch(err => console.error("Poll Error:", err));
-        }
-
-        function sendOverride(action) {
-            fetch('/api/override', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: action })
-            })
-                .then(res => res.json())
-                .then(data => {
-                    console.log(data.message);
-                    updateDashboard(); // Immediate refresh
-                });
-        }
-
-        // Poll every 500ms as requested
-        setInterval(updateDashboard, 500);
-        updateDashboard();
-    </script>
-
     <style>
-        /* Additional Styles for specific states if not in style.css */
-        .voice-circle.processing {
-            box-shadow: 0 0 15px yellow;
-            border-color: yellow;
+        :root {
+            --bg: #030712;
+            --card: #0b1220;
+            --accent: #0ea5e9;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --text: #e6f1ff;
+            --text-dim: #94a3b8;
+            --border: rgba(14, 165, 233, 0.1);
         }
 
-        .voice-circle.speaking {
-            box-shadow: 0 0 15px lime;
-            border-color: lime;
+        * {
+            box-sizing: border-box;
         }
 
-        .voice-circle.emergency {
-            box-shadow: 0 0 20px red;
-            border-color: red;
-            animation: pulse-red 0.5s infinite;
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            line-height: 1.6;
         }
 
-        .main-status-box.READY {
-            color: cyan;
-            border-color: cyan;
-            box-shadow: 0 0 10px cyan;
+        h1,
+        h2,
+        h3,
+        .brand {
+            font-family: 'Chakra Petch', sans-serif;
+            margin: 0;
         }
 
-        .main-status-box.CONTROL {
-            color: lime;
-            border-color: lime;
-            box-shadow: 0 0 10px lime;
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
         }
 
-        .main-status-box.CALL {
-            color: orange;
-            border-color: orange;
-            box-shadow: 0 0 10px orange;
+        header {
+            padding: 20px 0;
+            background: rgba(11, 18, 32, 0.8);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
         }
 
-        .main-status-box.EMERGENCY {
-            color: red;
-            border-color: red;
-            box-shadow: 0 0 20px red;
-            animation: blink 0.5s infinite;
+        header .container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
 
-        @keyframes pulse-red {
-            0% {
-                transform: scale(1);
-                opacity: 1;
-            }
+        .brand {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: var(--accent);
+            text-transform: uppercase;
+        }
 
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 12px;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .status-OFF {
+            background: rgba(148, 163, 184, 0.1);
+            color: #94a3b8;
+        }
+
+        .status-READY {
+            background: rgba(56, 189, 248, 0.1);
+            color: #38bdf8;
+        }
+
+        .status-CONTROL {
+            background: rgba(34, 197, 94, 0.1);
+            color: #22c55e;
+        }
+
+        .status-CALL {
+            background: rgba(245, 158, 11, 0.1);
+            color: #f59e0b;
+        }
+
+        .status-EMERGENCY {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+            animation: blinker 1s infinite;
+        }
+
+        @keyframes blinker {
             50% {
-                transform: scale(1.1);
-                opacity: 0.8;
+                opacity: 0.5;
             }
+        }
 
-            100% {
-                transform: scale(1);
-                opacity: 1;
+        .btn-logout {
+            color: var(--text-dim);
+            text-decoration: none;
+            font-size: 0.8rem;
+            transition: color 0.2s;
+        }
+
+        .btn-logout:hover {
+            color: var(--danger);
+        }
+
+        .hero-section {
+            padding: 40px 0;
+            text-align: center;
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            margin-top: 40px;
+            align-items: start;
+        }
+
+        .status-card {
+            background: var(--card);
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            padding: 30px;
+            box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.5);
+            text-align: left;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .metric-box {
+            background: rgba(255, 255, 255, 0.01);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .metric-label {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .metric-value {
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 600;
+        }
+
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 60px;
+        }
+
+        .feature-item {
+            background: var(--card);
+            padding: 30px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .feature-item:hover {
+            transform: translateY(-5px);
+            border-color: var(--accent);
+            box-shadow: 0 10px 30px -10px rgba(56, 189, 248, 0.2);
+        }
+
+        .feat-icon {
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            color: var(--accent);
+        }
+
+        .feat-title {
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .feat-desc {
+            font-size: 0.85rem;
+            color: var(--text-dim);
+        }
+
+        .live-preview {
+            background: #000;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            aspect-ratio: 16/9;
+            position: relative;
+        }
+
+        .preview-label {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            backdrop-filter: blur(4px);
+            z-index: 10;
+        }
+
+        .btn-enter {
+            display: inline-block;
+            margin-top: 40px;
+            background: var(--accent);
+            color: #000;
+            padding: 16px 32px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 700;
+            font-family: 'Chakra Petch', sans-serif;
+            transition: all 0.2s;
+            text-align: center;
+            width: 100%;
+        }
+
+        .btn-enter:hover {
+            background: #7dd3fc;
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.4);
+        }
+
+        @media (max-width: 800px) {
+            .hero-grid {
+                grid-template-columns: 1fr;
             }
         }
     </style>
+</head>
+
+<body>
+    <header>
+        <div class="container">
+            <div class="brand">SynchroForge Operating Interface</div>
+            <div class="header-status">
+                <nav style="display: flex; gap: 20px; align-items: center;">
+                    <a href="/home"
+                        style="color: var(--accent); font-weight: 600; text-decoration: none; font-size: 0.85rem;">HOME</a>
+                    <a href="/control"
+                        style="color: var(--text-dim); text-decoration: none; font-size: 0.85rem;">CONTROL</a>
+                    <a href="/logs" style="color: var(--text-dim); text-decoration: none; font-size: 0.85rem;">LOGS</a>
+                </nav>
+                <div id="headerStatusBadge" class="status-pill status-OFF">OFF</div>
+                <a href="/logout" class="btn-logout">LOGOUT</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="hero-section">
+            <h1 style="font-size: 2.5rem; margin-bottom: 10px;">System Overview</h1>
+            <p style="color: var(--text-dim); font-weight: 300;">Ready for touchless sterile operation procedures</p>
+        </div>
+
+        <div class="hero-grid">
+            <div class="status-card">
+                <h2 style="font-size: 1.1rem; margin-bottom: 20px; color: var(--accent);">Live Telemetry</h2>
+                <div class="metrics">
+                    <div class="metric-box">
+                        <div class="metric-label">System State</div>
+                        <div class="metric-value" id="stateDisplay">OFF</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Hardware</div>
+                        <div class="metric-value" id="hwDisplay">DISCONNECTED</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Vision Sensor</div>
+                        <div class="metric-value" id="camDisplay">SYSTEM IDLE</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Last Interaction</div>
+                        <div class="metric-value" id="eventDisplay" style="font-size: 0.9rem;">None</div>
+                    </div>
+                </div>
+
+                <a href="/control" class="btn-enter">ACCESS CONTROL PANEL</a>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 20px;">
+                <div class="live-preview">
+                    <div class="preview-label">PRIMARY VISION STREAM</div>
+                    <img src="/video_feed" style="width:100%; height:100%; object-fit: cover;"
+                        alt="Awaiting Vision Connection">
+                </div>
+                <div class="metric-box" style="margin: 0;">
+                    <div class="metric-label">Interface Response Log</div>
+                    <div id="voiceMirror" style="font-style: italic; color: var(--accent); font-size: 0.9rem;">Awaiting
+                        input...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="features">
+            <div class="feature-item">
+                <div class="feat-icon">👋</div>
+                <div class="feat-title">Vision Gestures</div>
+                <div class="feat-desc">Hands-free navigation of medical imagery via AI-powered gesture analysis.</div>
+            </div>
+            <div class="feature-item">
+                <div class="feat-icon">🎙️</div>
+                <div class="feat-title">Vocal Commands</div>
+                <div class="feat-desc">Natural language control for theatre lighting and staff coordination.</div>
+            </div>
+            <div class="feature-item">
+                <div class="feat-icon">👏</div>
+                <div class="feat-title">Clap Activation</div>
+                <div class="feat-desc">Redundant fallback for system wake-up from sterile distances.</div>
+            </div>
+            <div class="feature-item">
+                <div class="feat-icon">🚨</div>
+                <div class="feat-title">Emergency Halt</div>
+                <div class="feat-desc">Global system freeze and automated emergency notifications.</div>
+            </div>
+        </div>
+    </main>
+
+    <footer style="padding: 60px 0; text-align: center; color: #1e293b; font-size: 0.75rem; letter-spacing: 1px;">
+        SYNCHROFORGE OPERATING INTERFACE &bull; VERSION 1.0.4
+    </footer>
+
+    <script>
+        function updateShowcase() {
+            fetch('/api/status')
+                .then(r => r.json())
+                .then(data => {
+                    const stateEl = document.getElementById('stateDisplay');
+                    stateEl.innerText = data.state;
+
+                    const hwEl = document.getElementById('hwDisplay');
+                    hwEl.innerText = data.hardware_connected ? 'OPERATIONAL' : 'DISCONNECTED';
+                    hwEl.style.color = data.hardware_connected ? 'var(--success)' : 'var(--danger)';
+
+                    const camEl = document.getElementById('camDisplay');
+                    camEl.innerText = data.camera_active ? 'STREAMING' : 'OFFLINE';
+                    camEl.style.color = data.camera_active ? 'var(--success)' : 'var(--danger)';
+
+                    document.getElementById('eventDisplay').innerText = data.last_event || 'No events';
+
+                    // Update header badge
+                    const badge = document.getElementById('headerStatusBadge');
+                    badge.innerText = data.state;
+                    badge.className = 'status-pill status-' + data.state;
+                });
+
+            fetch('/api/state')
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('voiceMirror').innerText = data.voice_status;
+                });
+        }
+
+        setInterval(updateShowcase, 1000);
+        updateShowcase();
+    </script>
 </body>
 
 </html>

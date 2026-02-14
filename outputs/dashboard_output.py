@@ -8,4 +8,4 @@ class DashboardOutput:
         update_dashboard_state(state=state, face_detected=face_detected)
         
         if last_event and last_event != "None":
-            add_dashboard_event(last_event)
+            add_dashboard_event(last_event, state=state)

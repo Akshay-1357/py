@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operation Logs | Aegis Surgical Interface</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg: #030712;
+            --card: #0b1220;
+            --accent: #0ea5e9;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --text: #e6f1ff;
+            --text-dim: #94a3b8;
+            --border: rgba(14, 165, 233, 0.1);
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Chakra Petch', sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        header {
+            padding: 20px 0;
+            background: rgba(11, 18, 32, 0.8);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-sizing: border-box;
+        }
+
+        .brand {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: var(--accent);
+            text-transform: uppercase;
+        }
+
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 12px;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .status-OFF {
+            background: rgba(148, 163, 184, 0.1);
+            color: #94a3b8;
+        }
+
+        .status-READY {
+            background: rgba(56, 189, 248, 0.1);
+            color: #38bdf8;
+        }
+
+        .status-CONTROL {
+            background: rgba(34, 197, 94, 0.1);
+            color: #22c55e;
+        }
+
+        .status-CALL {
+            background: rgba(245, 158, 11, 0.1);
+            color: #f59e0b;
+        }
+
+        .status-EMERGENCY {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+            animation: blinker 1s infinite;
+        }
+
+        @keyframes blinker {
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .btn-logout {
+            color: var(--text-dim);
+            text-decoration: none;
+            font-size: 0.8rem;
+            transition: color 0.2s;
+        }
+
+        .btn-logout:hover {
+            color: var(--danger);
+        }
+
+        .log-container {
+            max-width: 1000px;
+            margin: 40px auto;
+            width: 90%;
+            background: var(--card);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .table-header {
+            display: grid;
+            grid-template-columns: 150px 1fr 150px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.02);
+            border-bottom: 1px solid var(--border);
+            font-weight: bold;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.8rem;
+        }
+
+        .log-list {
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+
+        .log-item {
+            display: grid;
+            grid-template-columns: 150px 1fr 150px;
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            transition: background 0.2s;
+        }
+
+        .log-item:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .timestamp {
+            color: var(--text-dim);
+        }
+
+        .event {
+            color: var(--text);
+        }
+
+        .state-OFF {
+            color: var(--text-dim);
+        }
+
+        .state-READY {
+            color: var(--accent);
+        }
+
+        .state-EMERGENCY {
+            color: var(--danger);
+        }
+
+        .state-CONTROL {
+            color: var(--success);
+        }
+
+        .state-CALL {
+            color: var(--warning);
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div class="container">
+            <div class="brand">SynchroForge Operating Interface</div>
+            <div class="header-status">
+                <nav style="display: flex; gap: 20px; align-items: center;">
+                    <a href="/home" style="color: var(--text-dim); text-decoration: none; font-size: 0.85rem;">HOME</a>
+                    <a href="/control"
+                        style="color: var(--text-dim); text-decoration: none; font-size: 0.85rem;">CONTROL</a>
+                    <a href="/logs"
+                        style="color: var(--accent); font-weight: 600; text-decoration: none; font-size: 0.85rem;">LOGS</a>
+                </nav>
+                <div id="headerStatusBadge" class="status-pill status-OFF">OFF</div>
+                <a href="/logout" class="btn-logout">LOGOUT</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="log-container">
+        <div class="table-header">
+            <div>Timestamp</div>
+            <div>Event Description</div>
+            <div>Resulting State</div>
+        </div>
+        <div class="log-list" id="logList">
+            <div style="padding: 40px; text-align: center; color: var(--text-dim);">Accessing encrypted logs...</div>
+        </div>
+    </div>
+
+    <script>
+        function loadLogs() {
+            fetch('/api/logs')
+                .then(r => r.json())
+                .then(data => {
+                    const list = document.getElementById('logList');
+                    list.innerHTML = data.reverse().map(log => `
+                        <div class="log-item">
+                            <div class="timestamp">${log.timestamp}</div>
+                            <div class="event">${log.event}</div>
+                            <div class="state-${log.state}" style="font-weight: bold;">${log.state}</div>
+                        </div>
+                    `).join('');
+                });
+
+            fetch('/api/status')
+                .then(r => r.json())
+                .then(data => {
+                    // Update header badge
+                    const badge = document.getElementById('headerStatusBadge');
+                    badge.innerText = data.state;
+                    badge.className = 'status-pill status-' + data.state;
+                });
+        }
+
+        setInterval(loadLogs, 3000);
+        loadLogs();
+    </script>
+</body>
+
+</html>

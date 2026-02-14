@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SynchroForge | System Initialization</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/boot.css') }}">
+</head>
+
+<body>
+    <div class="splash-container">
+        <div class="glow-backdrop"></div>
+
+        <div class="logo-wrapper">
+            <img src="{{ url_for('static', filename='assets/synchroforge_logo.png') }}" alt="SynchroForge Logo">
+        </div>
+
+        <div class="text-wrapper">
+            <h1>SynchroForge</h1>
+            <div class="subtitle">Touchless Operating Interface</div>
+        </div>
+
+        <div class="status-line">
+            <div class="status-text">Initializing sterile environment</div>
+        </div>
+    </div>
+
+    <script>
+        // Redirect to login after 3.5 seconds
+        setTimeout(() => {
+            window.location.href = "{{ url_for('login') }}";
+        }, 3500);
+    </script>
+</body>
+
+</html>
